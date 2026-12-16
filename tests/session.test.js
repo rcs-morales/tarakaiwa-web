@@ -223,6 +223,7 @@ describe('Session Flow Integration Tests', () => {
 
     // Since current was 0 and length was 1, it should have called handleFinishPractice
     expect(ui.showResultsScreen).toHaveBeenCalled();
+    expect(session.recorded).toBe(true);
   });
 
   it('shows the Session Complete overlay with the score when a session ends', async () => {
@@ -324,6 +325,8 @@ describe('Session Flow Integration Tests', () => {
     expect(session.results[1].transcript).toBe('(not reached)');
     expect(session.results[2].transcript).toBe('(not reached)');
     expect(ui.showResultsScreen).toHaveBeenCalled();
+    // Nothing was saved, so Results must not announce progress for it.
+    expect(session.recorded).toBe(false);
   });
 
   it('setQA defaults jlptLevel to N5 when not provided', () => {

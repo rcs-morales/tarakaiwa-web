@@ -73,6 +73,17 @@ describe('computeBadges', () => {
     expect(earned.has('goal-day')).toBe(true);
   });
 
+  it('uses the given daily goal for goal-day', () => {
+    const earnedWith = (entries, goal) =>
+      computeBadges(entries, goal).badges.find((b) => b.id === 'goal-day').earned;
+    const twoToday = [run(1, 10), run(1, 10)];
+    const threeToday = [...twoToday, run(1, 10)];
+    expect(earnedWith(twoToday, 2)).toBe(true);
+    expect(earnedWith(twoToday, 3)).toBe(false);
+    expect(earnedWith(threeToday, 5)).toBe(false);
+    expect(earnedWith([run(1, 10)], 1)).toBe(true);
+  });
+
   it('earns level and XP badges from lifetime correct answers', () => {
     // 100 correct = 2000 XP = level 6.
     const entries = Array.from({ length: 10 }, () => run(10, 10));
@@ -105,5 +116,12 @@ describe('newlyEarnedBadges', () => {
 
   it('is empty on an empty record', () => {
     expect(newlyEarnedBadges([])).toEqual([]);
+  });
+
+  it('flips goal-day on the run that reaches the given daily goal', () => {
+    const today = [run(1, 10), run(1, 10), run(1, 10)];
+    expect(newlyEarnedBadges(today.slice(1), 2).map((b) => b.id)).toContain('goal-day');
+    expect(newlyEarnedBadges(today, 2).map((b) => b.id)).not.toContain('goal-day'); // already met
+    expect(newlyEarnedBadges(today, 4).map((b) => b.id)).not.toContain('goal-day'); // not yet met
   });
 });
