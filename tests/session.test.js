@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
   session, setQA, setCurrent, setScore, setResults,
-  startPractice, checkAnswer, nextQuestion, skipQuestion, endSession,
+  startPractice, checkAnswer, nextQuestion, previousQuestion, skipQuestion, endSession,
   toggleQuestionText, translateQuestion, getQuestionRomaji, revealAnswerHint,
   editTranscript, saveEditedTranscript, cancelEditTranscript,
 } from '../src/lib/session.svelte.js';
@@ -255,6 +255,56 @@ describe('Session Flow Integration Tests', () => {
     expect(session.current).toBe(1);
     expect(session.results[0].transcript).toBe('(skipped)');
     expect(session.results[0].correct).toBe(false);
+  });
+
+  it('goes back to the previous question and drops its result', async () => {
+    setQA([{ q: 'Q1', a: 'A1', r: 'R1' }, { q: 'Q2', a: 'A2', r: 'R2' }]);
+    setCurrent(1);
+    setScore(1);
+    setResults([{ q: 'Q1', a: 'A1', transcript: 'A1', correct: true }]);
+
+    await previousQuestion();
+
+    expect(session.current).toBe(0);
+    expect(session.results).toEqual([]);
+    expect(session.score).toBe(0);
+  });
+
+  it('keeps the score when going back over a skipped question', async () => {
+    setQA([{ q: 'Q1', a: 'A1', r: 'R1' }, { q: 'Q2', a: 'A2', r: 'R2' }]);
+    setCurrent(0);
+    setScore(0);
+    setResults([]);
+
+    await skipQuestion();
+    await previousQuestion();
+
+    expect(session.current).toBe(0);
+    expect(session.results).toEqual([]);
+    expect(session.score).toBe(0);
+  });
+
+  it('does nothing on the first question', async () => {
+    setQA([{ q: 'Q1', a: 'A1', r: 'R1' }]);
+    setCurrent(0);
+    setScore(0);
+    setResults([]);
+
+    await previousQuestion();
+
+    expect(session.current).toBe(0);
+  });
+
+  it('shows Back with Skip only once there is a previous question', async () => {
+    setQA([{ q: 'Q1', a: 'A1', r: 'R1' }, { q: 'Q2', a: 'A2', r: 'R2' }]);
+    setCurrent(0);
+    setResults([]);
+    vi.mocked(ui.showBtn).mockClear();
+
+    await skipQuestion();
+
+    expect(ui.showBtn).toHaveBeenCalledWith('btn-skip', true);
+    expect(ui.showBtn).toHaveBeenCalledWith('btn-back', true);
   });
 
   it('should properly end the session and fill missing results', () => {

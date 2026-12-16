@@ -9,6 +9,7 @@ import {
   toInt,
   numberToHiragana,
   transcriptToFurigana,
+  transcriptToFuriganaForGrading,
   applyKanjiMap,
   toFuriganaHtml,
 } from '../src/lib/parser.js';
@@ -103,6 +104,20 @@ describe('transcriptToFurigana', () => {
 
   it('converts hitotsu counters from arabic numerals', () => {
     expect(transcriptToFurigana('8つ')).toBe('やっつ');
+  });
+});
+
+describe('transcriptToFuriganaForGrading', () => {
+  beforeEach(() => {
+    vi.stubGlobal('localStorage', {
+      getItem: () => 'N5',
+      setItem: vi.fn(),
+    });
+  });
+
+  // Whisper can write spoken くに (country) as the kanji 国.
+  it('reads 国 as くに so a kana answer still matches', () => {
+    expect(transcriptToFuriganaForGrading('国', 'くに')).toBe('くに');
   });
 });
 

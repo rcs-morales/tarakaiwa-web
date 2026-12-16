@@ -5,7 +5,7 @@ import { tick } from 'svelte';
 const { mockSession, handlers } = vi.hoisted(() => {
   const names = [
     'endSession', 'finishRecording', 'checkAnswer', 'editTranscript', 'saveEditedTranscript',
-    'cancelEditTranscript', 'rerecordAnswer', 'nextQuestion', 'skipQuestion', 'revealAnswerHint',
+    'cancelEditTranscript', 'rerecordAnswer', 'nextQuestion', 'previousQuestion', 'skipQuestion', 'revealAnswerHint',
     'restartApp', 'startPractice', 'toggleQuestionText', 'translateQuestion', 'getQuestionRomaji',
   ];
   return {
@@ -114,7 +114,7 @@ describe('Practice tab screens', () => {
       'btn-end-session': 'endSession', 'btn-submit': 'finishRecording', 'btn-check': 'checkAnswer',
       'btn-edit-transcript': 'editTranscript', 'btn-save-edit': 'saveEditedTranscript',
       'btn-cancel-edit': 'cancelEditTranscript', 'btn-rerecord': 'rerecordAnswer',
-      'btn-next': 'nextQuestion', 'btn-skip': 'skipQuestion', 'btn-hint-prompt': 'revealAnswerHint',
+      'btn-next': 'nextQuestion', 'btn-back': 'previousQuestion', 'btn-skip': 'skipQuestion', 'btn-hint-prompt': 'revealAnswerHint',
     };
     for (const [id, fn] of Object.entries(pairs)) {
       await fireEvent.click(container.querySelector('#' + id));

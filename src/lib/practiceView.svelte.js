@@ -8,7 +8,7 @@
 /** @typedef {'start' | 'practice' | 'results'} PracticeScreen */
 /** @typedef {'' | 'speaking' | 'listening' | 'checking'} StatusState */
 
-/** @typedef {'submit' | 'check' | 'editTranscript' | 'rerecord' | 'saveEdit' | 'cancelEdit' | 'next' | 'skip' | 'hintPrompt'} ButtonKey */
+/** @typedef {'submit' | 'check' | 'editTranscript' | 'rerecord' | 'saveEdit' | 'cancelEdit' | 'next' | 'back' | 'skip' | 'hintPrompt'} ButtonKey */
 
 /** Control buttons by the id ui.js callers use.
  * @type {Record<string, ButtonKey | undefined>} */
@@ -20,6 +20,7 @@ export const BUTTON_IDS = {
   'btn-save-edit': 'saveEdit',
   'btn-cancel-edit': 'cancelEdit',
   'btn-next': 'next',
+  'btn-back': 'back',
   'btn-skip': 'skip',
   'btn-hint-prompt': 'hintPrompt',
 };
@@ -38,6 +39,7 @@ export const practiceView = $state({
     saveEdit: false,
     cancelEdit: false,
     next: false,
+    back: false,
     skip: true,
     hintPrompt: false,
   },
