@@ -127,13 +127,14 @@ devices. Logged-out behaviour is unchanged.
 
 **What syncs, what doesn't:**
 
-- ✅ Synced: JLPT level, STT/TTS mode, voice, avatar, grading model, and other preferences → `user_settings`; imported Q&A decks → `decks`; completed runs → `session_results`.
+- ✅ Synced: JLPT level, STT/TTS mode, voice, avatar, grading model, and other preferences → `user_settings`; imported Q&A decks → `decks`; completed runs → `session_results`; lifetime XP, session counts, streaks and earned badges → `user_progress` (kept by a database trigger, so they don't drop as old runs leave the 100-run history).
 - 🔒 Never synced: your Groq API key and provider (per-device secret), and device-only flags.
 
 ### One-time Supabase setup (dashboard)
 
 1. **Apply the migrations** in order: `supabase/migrations/0001_phase2_accounts_sync.sql`,
-   `0002_api_usage_quota.sql`, and `0003_allow_delete_session_results.sql`
+   `0002_api_usage_quota.sql`, `0003_allow_delete_session_results.sql`,
+   `0004_profile_avatars.sql` and `0005_lifetime_progress.sql`
    (SQL Editor → paste & run, or `supabase db push` with the CLI). They're additive and
    leave the existing `bug_reports` table / `bug-screenshots` bucket untouched.
 2. **Enable email auth**: Authentication → Providers → Email (magic link / OTP is on by default).

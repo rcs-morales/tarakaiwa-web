@@ -8,9 +8,15 @@
 // syncFromRemote() swaps the in-memory view for the session_results table
 // (their cross-device record); localStorage keeps only locally-played runs
 // and is never overwritten by remote data.
+//
+// The view is capped at MAX_ENTRIES, so lifetime figures (XP, level, session
+// count, streaks, badges) come from the running records in
+// progress.svelte.js, which recordSession / syncFromRemote keep in step.
 
 import { get, set, KEYS } from './settings.js';
 import { fetchSessionHistory } from './sync.js';
+import { recordProgress, loadAccountProgress, useLocalProgress, resetLifetime } from './progress.svelte.js';
+import { prefs } from './prefs.svelte.js';
 
 const MAX_ENTRIES = 100;
 
@@ -49,6 +55,7 @@ export function recordSession({ score, total, jlpt, deckId = null }) {
   // The in-memory view may be showing remote entries — prepend there too so
   // the dashboard updates instantly either way.
   history.entries = [entry, ...history.entries].slice(0, MAX_ENTRIES);
+  recordProgress(entry, { localEntries: local, viewEntries: history.entries, dailyGoal: prefs.dailyGoal });
 }
 
 /**
@@ -57,18 +64,23 @@ export function recordSession({ score, total, jlpt, deckId = null }) {
  */
 export async function syncFromRemote() {
   const remote = await fetchSessionHistory(MAX_ENTRIES);
-  if (Array.isArray(remote)) history.entries = remote;
+  if (!Array.isArray(remote)) return;
+  history.entries = remote;
+  await loadAccountProgress(remote, prefs.dailyGoal);
 }
 
 /** Reset the view to this device's local record (call on sign-out). */
 export function resetToLocal() {
   history.entries = loadLocal();
+  useLocalProgress();
 }
 
-/** Wipe all local session history (call from "Reset Progress" in settings). */
+/** Wipe all local session history and lifetime totals (call from "Reset
+ * Progress" in settings; sync.js clears the account's copies). */
 export function resetProgress() {
   set(KEYS.SESSION_HISTORY, JSON.stringify([]));
   history.entries = [];
+  resetLifetime();
 }
 
 /** yyyy-mm-dd in local time — streaks are calendar days where the user lives.

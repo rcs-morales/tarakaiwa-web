@@ -6,7 +6,8 @@
   import { onMount } from 'svelte';
   import { shell, setTab, TABS } from '#lib/shell.svelte.js';
   import { history, computeStats } from '#lib/history.svelte.js';
-  import { computeXP } from '#lib/gamification.svelte.js';
+  import { computeLifetimeXP, lifetimeStreakDays } from '#lib/gamification.svelte.js';
+  import { activeLifetime } from '#lib/progress.svelte.js';
   import { profile, DEFAULT_AVATAR, avatarSrc, watchProfile } from '#lib/profile.svelte.js';
   import { quota, formatQuotaDisplay, isQuotaLow } from '#lib/quota.svelte.js';
   import { theme, toggleTheme } from '#lib/theme.svelte.js';
@@ -16,8 +17,8 @@
   onMount(() => watchProfile());
 
   // Gamification status pills — derived from the reactive session history.
-  let streak = $derived(computeStats(history.entries).streakDays);
-  let totalXP = $derived(computeXP(history.entries).totalXP);
+  let streak = $derived(lifetimeStreakDays(computeStats(history.entries).streakDays, activeLifetime()));
+  let totalXP = $derived(computeLifetimeXP(history.entries, activeLifetime()).totalXP);
 
   let menuOpen = $state(false);
   /** @type {HTMLElement | undefined} */

@@ -3,9 +3,11 @@
   // dashboard and (identically) on the Progress screen. Derives everything
   // from the reactive session history via the gamification module; no props.
   import { history } from '#lib/history.svelte.js';
-  import { computeXP } from '#lib/gamification.svelte.js';
+  import { computeLifetimeXP } from '#lib/gamification.svelte.js';
+  import { activeLifetime } from '#lib/progress.svelte.js';
 
-  const xp = $derived(computeXP(history.entries));
+  // Lifetime XP: the running total, not just the runs history still holds.
+  const xp = $derived(computeLifetimeXP(history.entries, activeLifetime()));
   const pct = $derived(Math.round((xp.xpInLevel / xp.xpForLevel) * 100));
   // "about one session" ≈ a handful of correct answers away.
   const nearly = $derived(xp.xpToNext <= 200);

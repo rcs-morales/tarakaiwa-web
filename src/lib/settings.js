@@ -29,6 +29,10 @@ export const KEYS = {
   // the dashboard's stats source. The signed-in cross-device record lives in
   // the session_results table instead; this key never syncs.
   SESSION_HISTORY: 'session_history',
+  // Device-local running totals + earned badges (progress.svelte.js), kept
+  // so XP, level and badges don't drop as old runs leave the capped history.
+  // Never synced: the account's own record is the user_progress table.
+  LIFETIME_PROGRESS: 'lifetime_progress',
   // Device-local id of the synced deck row (never synced itself).
   // Legacy (pre multi-deck) — read once for migration, no longer written.
   DECK_ID: 'synced_deck_id',

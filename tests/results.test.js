@@ -8,23 +8,16 @@ vi.mock('#lib/session.svelte.js', () => ({ session: mockSession }));
 
 import Results from '../src/lib/components/Results.svelte';
 import { q } from './helpers.js';
-import { history } from '../src/lib/history.svelte.js';
+import { history, recordSession, resetProgress } from '../src/lib/history.svelte.js';
 import { prefs } from '../src/lib/prefs.svelte.js';
-
-/**
- * A history entry finished n minutes ago.
- * @param {number} score @param {number} total @param {number} [minutesAgo]
- * @returns {import('../src/lib/history.svelte.js').HistoryEntry}
- */
-const entry = (score, total, minutesAgo = 0) =>
-  ({ at: new Date(Date.now() - minutesAgo * 60_000).toISOString(), score, total, jlpt: 'N5', deckId: null });
 
 describe('Results screen', () => {
   beforeEach(() => {
     mockSession.score = 0;
     mockSession.results = [];
     mockSession.recorded = true;
-    history.entries = [];
+    localStorage.clear();
+    resetProgress();
     prefs.dailyGoal = 3;
   });
 
@@ -101,12 +94,14 @@ describe('Results screen', () => {
   });
 
   describe('new badges and rewards', () => {
-    // Three finished runs today: the newest (entries[0]) is the third, which
-    // meets a daily goal of 3 and so unlocks 目標達成.
-    const threeRunsToday = () => [entry(5, 10), entry(5, 10, 5), entry(5, 10, 10)];
+    // Three finished runs today: the third meets a daily goal of 3 and so
+    // unlocks 目標達成.
+    const threeRunsToday = () => {
+      for (let i = 0; i < 3; i++) recordSession({ score: 5, total: 10, jlpt: 'N5' });
+    };
 
     it('announces a badge the finished run just unlocked', () => {
-      history.entries = threeRunsToday();
+      threeRunsToday();
       mockSession.score = 5;
       const { container } = render(Results);
       expect(container.textContent).toContain('目標達成');
@@ -114,7 +109,7 @@ describe('Results screen', () => {
     });
 
     it('announces nothing for a session ended early, even when the last finished run unlocked a badge', () => {
-      history.entries = threeRunsToday(); // unchanged: an ended session records nothing
+      threeRunsToday(); // then a session ended early, which records nothing
       mockSession.recorded = false;
       mockSession.score = 1;
       mockSession.results = [
@@ -131,11 +126,21 @@ describe('Results screen', () => {
     });
 
     it('uses the Daily goal setting for the goal badge', () => {
-      history.entries = threeRunsToday();
       prefs.dailyGoal = 5; // 3 runs today is short of a goal of 5
+      threeRunsToday();
       const { container } = render(Results);
       expect(container.textContent).not.toContain('目標達成');
       expect(container.textContent).toContain('Daily goal 3/5');
+    });
+
+    it('does not announce a kept badge again when its run has left the history', () => {
+      threeRunsToday(); // 目標達成 is earned and kept
+      // The runs that earned it age out of the 100-run history.
+      history.entries = [];
+      localStorage.setItem('session_history', '[]');
+      recordSession({ score: 5, total: 10, jlpt: 'N5' });
+      const { container } = render(Results);
+      expect(container.querySelector('.badge-banner')).toBeNull();
     });
   });
 });
