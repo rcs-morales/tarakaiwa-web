@@ -3,7 +3,7 @@
 // components/BugReportModal.svelte; opened from the "Report Bug" buttons.
 
 import { supabaseClient } from './supabase.js';
-import { get, KEYS } from './settings.js';
+import { session } from './session.svelte.js';
 import { errorMessage } from './errors.js';
 
 export const bugReport = $state({
@@ -67,7 +67,9 @@ export async function submitBugReport({ message, file }) {
     const { error: insertError } = await supabaseClient.from('bug_reports').insert({
       message,
       user_agent: navigator.userAgent,
-      jlpt_level: get(KEYS.JLPT_LEVEL) || 'Unknown',
+      // The active deck's level, not the Settings default (which only
+      // seeds new decks), so a report from an N4 deck says N4.
+      jlpt_level: session.jlptLevel || 'Unknown',
       screenshot_url: screenshotUrl,
     });
     if (insertError) throw insertError;
