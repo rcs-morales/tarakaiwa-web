@@ -10,7 +10,7 @@
   import { avatarView, avatarCanvasHost, DEFAULT_VOICEVOX_CHARACTER } from '#lib/avatarView.svelte.js';
   import {
     session, endSession, finishRecording, checkAnswer, editTranscript, saveEditedTranscript,
-    cancelEditTranscript, rerecordAnswer, nextQuestion, skipQuestion, revealAnswerHint,
+    cancelEditTranscript, rerecordAnswer, nextQuestion, previousQuestion, skipQuestion, revealAnswerHint,
     toggleQuestionText, translateQuestion, getQuestionRomaji,
   } from '#lib/session.svelte.js';
 
@@ -237,6 +237,7 @@
       <button class="btn btn-secondary" id="btn-cancel-edit" class:hidden={!show.cancelEdit} onclick={cancelEditTranscript}>✕ Cancel</button>
     </div>
     <button class="btn btn-success" id="btn-next" class:hidden={!show.next} onclick={nextQuestion}>{isLastQuestion ? 'Finish Practice' : 'Next →'}</button>
+    <button class="btn btn-secondary" id="btn-back" class:hidden={!show.back} onclick={previousQuestion}>◁ Back</button>
     <button class="btn btn-secondary" id="btn-skip" class:hidden={!show.skip} onclick={skipQuestion}>Skip ▷</button>
   </div>
 
@@ -371,6 +372,7 @@
       flex: 1 1 60%;
     }
 
+    .practice-controls #btn-back,
     .practice-controls #btn-skip {
       flex: 1;
     }
