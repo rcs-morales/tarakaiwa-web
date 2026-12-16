@@ -160,8 +160,12 @@ function bestStreakDays(entries) {
  * @property {(facts: BadgeFacts) => boolean} test
  */
 
-/** @param {Run[]} entries @returns {BadgeFacts} */
-function badgeFacts(entries) {
+/**
+ * @param {Run[]} entries
+ * @param {number} dailyGoal  sessions/day that count as meeting the goal
+ * @returns {BadgeFacts}
+ */
+function badgeFacts(entries, dailyGoal) {
   const { totalXP, level } = computeXP(entries);
   const perDay = new Map();
   let perfectSessions = 0;
@@ -170,7 +174,7 @@ function badgeFacts(entries) {
     perDay.set(k, (perDay.get(k) || 0) + 1);
     if (e.total > 0 && e.score === e.total) perfectSessions++;
   }
-  const goalDays = [...perDay.values()].filter((n) => n >= DAILY_GOAL_DEFAULT).length;
+  const goalDays = [...perDay.values()].filter((n) => n >= dailyGoal).length;
   return {
     sessions: entries.length,
     totalXP,
@@ -201,10 +205,13 @@ export const BADGES = [
 /**
  * Evaluate the catalog against a history array.
  * Returns { badges: [{ ...def, earned }], earnedCount, total }.
+ * dailyGoal is the user's Daily goal (prefs.dailyGoal), the same target the
+ * Dashboard and Results use, so 目標達成 agrees with what they show.
  * @param {Run[]} entries
+ * @param {number} [dailyGoal]
  */
-export function computeBadges(entries) {
-  const facts = badgeFacts(entries);
+export function computeBadges(entries, dailyGoal = DAILY_GOAL_DEFAULT) {
+  const facts = badgeFacts(entries, dailyGoal);
   const badges = BADGES.map((b) => ({ ...b, earned: b.test(facts) }));
   return { badges, earnedCount: badges.filter((b) => b.earned).length, total: BADGES.length };
 }
@@ -213,12 +220,15 @@ export function computeBadges(entries) {
  * Badges that flipped to earned because of the newest entry — i.e. earned on
  * the full history but not without entries[0]. Results calls this right after
  * recordSession prepends the finished run, to show the "new badge" banner.
+ * Only meaningful when entries[0] really is the run just finished: callers
+ * must not use it after a session that recorded nothing.
  * @param {Run[]} entries
+ * @param {number} [dailyGoal]
  */
-export function newlyEarnedBadges(entries) {
+export function newlyEarnedBadges(entries, dailyGoal = DAILY_GOAL_DEFAULT) {
   if (!entries.length) return [];
   const before = new Set(
-    computeBadges(entries.slice(1)).badges.filter((b) => b.earned).map((b) => b.id)
+    computeBadges(entries.slice(1), dailyGoal).badges.filter((b) => b.earned).map((b) => b.id)
   );
-  return computeBadges(entries).badges.filter((b) => b.earned && !before.has(b.id));
+  return computeBadges(entries, dailyGoal).badges.filter((b) => b.earned && !before.has(b.id));
 }

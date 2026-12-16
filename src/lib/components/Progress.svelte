@@ -5,9 +5,10 @@
   import LevelCard from './LevelCard.svelte';
   import { history } from '#lib/history.svelte.js';
   import { computeWeek, computeBadges } from '#lib/gamification.svelte.js';
+  import { prefs } from '#lib/prefs.svelte.js';
 
   const week = $derived(computeWeek(history.entries));
-  const shelf = $derived(computeBadges(history.entries));
+  const shelf = $derived(computeBadges(history.entries, prefs.dailyGoal));
   // Peak-day bar is highlighted amber; today's bar vermillion (today wins).
   const maxXP = $derived(Math.max(...week.days.map((d) => d.xp), 1));
 </script>
