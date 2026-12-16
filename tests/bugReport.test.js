@@ -18,6 +18,7 @@ import {
   bugReport, openBugReport, closeBugReport, screenshotStoragePath,
 } from '../src/lib/bugReport.svelte.js';
 import BugReportModal from '../src/lib/components/BugReportModal.svelte';
+import { session } from '../src/lib/session.svelte.js';
 import { q } from './helpers.js';
 
 describe('screenshotStoragePath', () => {
@@ -47,6 +48,7 @@ describe('BugReportModal', () => {
     vi.stubGlobal('alert', vi.fn());
     localStorage.clear();
     localStorage.setItem('jlpt_level', 'N4');
+    session.jlptLevel = 'N3';
   });
 
   it('is not rendered until opened, and Close hides it', async () => {
@@ -86,7 +88,7 @@ describe('BugReportModal', () => {
     expect(bugReport.open).toBe(true);
   });
 
-  it('submits the report with the JLPT level setting and closes', async () => {
+  it('submits the report with the active deck\'s JLPT level and closes', async () => {
     insert.mockResolvedValue({ error: null });
     const { container } = render(BugReportModal);
     openBugReport();
@@ -100,7 +102,8 @@ describe('BugReportModal', () => {
     expect(insert).toHaveBeenCalledWith({
       message: 'Mic stops early',
       user_agent: navigator.userAgent,
-      jlpt_level: 'N4',
+      // The active deck is N3; the Settings default (N4) is not used.
+      jlpt_level: 'N3',
       screenshot_url: null,
     });
     expect(alert).toHaveBeenCalledWith('Thank you! Your report has been submitted.');
