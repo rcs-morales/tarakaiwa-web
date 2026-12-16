@@ -2,13 +2,25 @@
 // GAMIFICATION — derived XP / level / daily-goal (Phase 5d)
 // ─────────────────────────────────────────────
 //
-// Purely presentational state layered over the existing session history: no
-// new persisted store. Each correct answer is worth XP_PER_CORRECT; total XP
-// is the lifetime sum of correct answers across history.entries, and levels
-// are fixed XP_PER_LEVEL bands. Screens derive these on demand from the
-// reactive history view (Shell pills, Dashboard/Progress level card, Results).
+// Each correct answer is worth XP_PER_CORRECT and levels are fixed
+// XP_PER_LEVEL bands. The history view only keeps the last 100 runs, so the
+// lifetime figures (total XP, level, session count, best streak, earned
+// badges) come from a running Lifetime record kept by progress.svelte.js;
+// the helpers here take that record and the recent history, and use
+// whichever shows more, so nothing goes down as old runs drop off.
 
 /** @typedef {Pick<import('./history.svelte.js').HistoryEntry, 'at' | 'score' | 'total'>} Run  A recorded practice run. */
+
+/**
+ * @typedef {object} Lifetime  Running totals that outlive the history window.
+ * @property {number} sessions     recorded runs, ever
+ * @property {number} correct      correct answers, ever (XP = correct × XP_PER_CORRECT)
+ * @property {number} perfect      perfect-score runs, ever
+ * @property {number} bestStreak   longest run of consecutive practice days
+ * @property {string | null} streakDay  yyyy-mm-dd of the last practice day
+ * @property {number} streakRun    consecutive days ending at streakDay
+ * @property {Record<string, string>} badges  earned badge id → ISO time first earned
+ */
 
 export const XP_PER_CORRECT = 20;
 export const XP_PER_LEVEL = 400;
@@ -41,7 +53,22 @@ export function levelTitle(level) {
  * @param {Run[]} entries
  */
 export function computeXP(entries) {
-  const totalCorrect = entries.reduce((sum, e) => sum + (e.score || 0), 0);
+  return xpFromCorrect(entries.reduce((sum, e) => sum + (e.score || 0), 0));
+}
+
+/**
+ * Lifetime XP / level: the stored running total, or the recent history's sum
+ * when that is larger (no record yet, or runs the record hasn't counted).
+ * @param {Run[]} entries
+ * @param {Lifetime | null | undefined} lifetime
+ */
+export function computeLifetimeXP(entries, lifetime) {
+  const windowCorrect = entries.reduce((sum, e) => sum + (e.score || 0), 0);
+  return xpFromCorrect(Math.max(windowCorrect, lifetime?.correct || 0));
+}
+
+/** @param {number} totalCorrect */
+export function xpFromCorrect(totalCorrect) {
   const totalXP = totalCorrect * XP_PER_CORRECT;
   const level = Math.floor(totalXP / XP_PER_LEVEL) + 1;
   const xpInLevel = totalXP % XP_PER_LEVEL;
@@ -52,7 +79,7 @@ export function computeXP(entries) {
 
 /** yyyy-mm-dd in local time — same day definition history.js uses for streaks.
  * @param {string | number | Date} date */
-function dayKey(date) {
+export function dayKey(date) {
   const d = new Date(date);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
@@ -119,13 +146,20 @@ export function computeWeek(entries, now = new Date()) {
 // BADGES — achievement catalog derived from history
 // ─────────────────────────────────────────────
 //
-// Same philosophy as XP: purely presentational over the retained history
-// (capped at 100 entries) — no separate persisted store, so badges reflect
-// what the record shows. Every condition below is derivable from entries.
+// The rules test facts from the recent history (capped at 100 entries) and
+// from the Lifetime record, whichever is larger. A badge stays earned once it
+// is in the record's badges, even if its rule no longer passes on what the
+// history window shows.
+
+/** Whether day key b is the calendar day after day key a.
+ * @param {string} a @param {string} b */
+export function isNextDay(a, b) {
+  return Date.parse(b) - Date.parse(a) === 86_400_000; // UTC midnights
+}
 
 /** Longest run of consecutive practice days anywhere in the record.
  * @param {Run[]} entries */
-function bestStreakDays(entries) {
+export function bestStreakDays(entries) {
   const days = [...new Set(entries.map((e) => dayKey(e.at)))].sort();
   let best = 0;
   let run = 0;
@@ -138,6 +172,34 @@ function bestStreakDays(entries) {
     prevMs = ms;
   }
   return best;
+}
+
+/**
+ * Consecutive practice days ending at the newest entry's day.
+ * @param {Run[]} entries  newest first
+ * @returns {{ day: string | null, run: number }}
+ */
+export function latestStreak(entries) {
+  const days = [...new Set(entries.map((e) => dayKey(e.at)))].sort().reverse();
+  if (!days.length) return { day: null, run: 0 };
+  let run = 1;
+  while (run < days.length && isNextDay(days[run], days[run - 1])) run++;
+  return { day: days[0], run };
+}
+
+/**
+ * The current day streak to show: the recent history's count, or the
+ * Lifetime record's run when it is longer and still alive (last practiced
+ * today or yesterday — the same grace computeStats gives).
+ * @param {number} windowStreak  computeStats(entries).streakDays
+ * @param {Lifetime | null | undefined} lifetime
+ * @param {Date} [now]
+ */
+export function lifetimeStreakDays(windowStreak, lifetime, now = new Date()) {
+  if (!lifetime?.streakDay) return windowStreak;
+  const today = dayKey(now);
+  const alive = lifetime.streakDay === today || isNextDay(lifetime.streakDay, today);
+  return alive ? Math.max(windowStreak, lifetime.streakRun) : windowStreak;
 }
 
 /**
@@ -160,9 +222,14 @@ function bestStreakDays(entries) {
  * @property {(facts: BadgeFacts) => boolean} test
  */
 
-/** @param {Run[]} entries @returns {BadgeFacts} */
-function badgeFacts(entries) {
-  const { totalXP, level } = computeXP(entries);
+/**
+ * @param {Run[]} entries
+ * @param {number} dailyGoal  sessions/day that count as meeting the goal
+ * @param {Lifetime | null | undefined} lifetime
+ * @returns {BadgeFacts}
+ */
+function badgeFacts(entries, dailyGoal, lifetime) {
+  const { totalXP, level } = computeLifetimeXP(entries, lifetime);
   const perDay = new Map();
   let perfectSessions = 0;
   for (const e of entries) {
@@ -170,14 +237,14 @@ function badgeFacts(entries) {
     perDay.set(k, (perDay.get(k) || 0) + 1);
     if (e.total > 0 && e.score === e.total) perfectSessions++;
   }
-  const goalDays = [...perDay.values()].filter((n) => n >= DAILY_GOAL_DEFAULT).length;
+  const goalDays = [...perDay.values()].filter((n) => n >= dailyGoal).length;
   return {
-    sessions: entries.length,
+    sessions: Math.max(entries.length, lifetime?.sessions || 0),
     totalXP,
     level,
-    perfectSessions,
+    perfectSessions: Math.max(perfectSessions, lifetime?.perfect || 0),
     goalDays,
-    bestStreak: bestStreakDays(entries),
+    bestStreak: Math.max(bestStreakDays(entries), lifetime?.bestStreak || 0),
   };
 }
 
@@ -199,13 +266,19 @@ export const BADGES = [
 ];
 
 /**
- * Evaluate the catalog against a history array.
+ * Evaluate the catalog against a history array and the Lifetime record.
  * Returns { badges: [{ ...def, earned }], earnedCount, total }.
+ * dailyGoal is the user's Daily goal (prefs.dailyGoal), the same target the
+ * Dashboard and Results use, so 目標達成 agrees with what they show.
+ * A badge already in lifetime.badges stays earned whatever the rules say now.
  * @param {Run[]} entries
+ * @param {number} [dailyGoal]
+ * @param {Lifetime | null} [lifetime]
  */
-export function computeBadges(entries) {
-  const facts = badgeFacts(entries);
-  const badges = BADGES.map((b) => ({ ...b, earned: b.test(facts) }));
+export function computeBadges(entries, dailyGoal = DAILY_GOAL_DEFAULT, lifetime = null) {
+  const facts = badgeFacts(entries, dailyGoal, lifetime);
+  const kept = lifetime?.badges || {};
+  const badges = BADGES.map((b) => ({ ...b, earned: Boolean(kept[b.id]) || b.test(facts) }));
   return { badges, earnedCount: badges.filter((b) => b.earned).length, total: BADGES.length };
 }
 
@@ -213,12 +286,15 @@ export function computeBadges(entries) {
  * Badges that flipped to earned because of the newest entry — i.e. earned on
  * the full history but not without entries[0]. Results calls this right after
  * recordSession prepends the finished run, to show the "new badge" banner.
+ * Only meaningful when entries[0] really is the run just finished: callers
+ * must not use it after a session that recorded nothing.
  * @param {Run[]} entries
+ * @param {number} [dailyGoal]
  */
-export function newlyEarnedBadges(entries) {
+export function newlyEarnedBadges(entries, dailyGoal = DAILY_GOAL_DEFAULT) {
   if (!entries.length) return [];
   const before = new Set(
-    computeBadges(entries.slice(1)).badges.filter((b) => b.earned).map((b) => b.id)
+    computeBadges(entries.slice(1), dailyGoal).badges.filter((b) => b.earned).map((b) => b.id)
   );
-  return computeBadges(entries).badges.filter((b) => b.earned && !before.has(b.id));
+  return computeBadges(entries, dailyGoal).badges.filter((b) => b.earned && !before.has(b.id));
 }

@@ -1,13 +1,15 @@
 <script>
   // Progress tab (Phase 5e) — longitudinal motivation: level card, this
   // week's streak circles, an XP-per-day bar chart, and the badge shelf.
-  // Everything derives reactively from session history; no new stores.
+  // Derives reactively from session history and the lifetime record.
   import LevelCard from './LevelCard.svelte';
   import { history } from '#lib/history.svelte.js';
   import { computeWeek, computeBadges } from '#lib/gamification.svelte.js';
+  import { prefs } from '#lib/prefs.svelte.js';
+  import { activeLifetime } from '#lib/progress.svelte.js';
 
   const week = $derived(computeWeek(history.entries));
-  const shelf = $derived(computeBadges(history.entries));
+  const shelf = $derived(computeBadges(history.entries, prefs.dailyGoal, activeLifetime()));
   // Peak-day bar is highlighted amber; today's bar vermillion (today wins).
   const maxXP = $derived(Math.max(...week.days.map((d) => d.xp), 1));
 </script>

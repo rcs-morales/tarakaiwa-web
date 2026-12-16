@@ -5,14 +5,17 @@
   import { session, restartApp } from '#lib/session.svelte.js';
   import { practiceView } from '#lib/practiceView.svelte.js';
   import { history } from '#lib/history.svelte.js';
-  import { computeDailyGoal, XP_PER_CORRECT, newlyEarnedBadges } from '#lib/gamification.svelte.js';
+  import { computeDailyGoal, XP_PER_CORRECT } from '#lib/gamification.svelte.js';
+  import { progress } from '#lib/progress.svelte.js';
   import { prefs } from '#lib/prefs.svelte.js';
   import { openBugReport } from '#lib/bugReport.svelte.js';
 
   const total = $derived(session.results.length);
-  // Badges that this session's history entry just unlocked (recordSession
-  // prepends the run before this screen shows, so entries[0] is this run).
-  const newBadges = $derived(newlyEarnedBadges(history.entries));
+  // Badges this run unlocked: recordSession stores each badge the first time
+  // it's earned and lists only those (progress.newBadges), so a badge is never
+  // announced twice. A session ended early records nothing, so the list is
+  // still the last finished run's and must not be shown again.
+  const newBadges = $derived(session.recorded ? progress.newBadges : []);
   const pct = $derived(total ? Math.round((session.score / total) * 100) : 0);
   const xpEarned = $derived(session.score * XP_PER_CORRECT);
   const daily = $derived(computeDailyGoal(history.entries, prefs.dailyGoal));
@@ -53,6 +56,11 @@
     <div id="score-message" class="results-message">{message}</div>
   </div>
 
+  {#if !session.recorded}
+    <div class="not-counted-note">
+      Ended early, so this session doesn't count toward XP, your daily goal or badges.
+    </div>
+  {:else}
   <div class="reward-pair">
     <div class="reward-card reward-xp">
       <div class="reward-value">+{xpEarned} XP</div>
@@ -63,6 +71,7 @@
       <div class="reward-label">{daily.met ? 'Daily goal met!' : `Daily goal ${daily.done}/${daily.target}`}</div>
     </div>
   </div>
+  {/if}
 
   {#each newBadges as b (b.id)}
     <div class="badge-banner">
@@ -278,6 +287,17 @@
     text-transform: uppercase;
     color: var(--muted-2);
     margin-top: 4px;
+  }
+
+  .not-counted-note {
+    text-align: center;
+    padding: 12px 14px;
+    border-radius: 16px;
+    border: 2px solid var(--card-border);
+    background: var(--surface);
+    color: var(--muted);
+    font-size: 0.85rem;
+    margin-bottom: 20px;
   }
 
   .results-message {

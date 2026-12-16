@@ -7,7 +7,8 @@
   // profile.user (Account & Sync), apiKey.svelte.js and quota.svelte.js
   // (AI grading).
   import { history, resetProgress } from '#lib/history.svelte.js';
-  import { computeXP } from '#lib/gamification.svelte.js';
+  import { computeLifetimeXP } from '#lib/gamification.svelte.js';
+  import { activeLifetime } from '#lib/progress.svelte.js';
   import {
     prefs, setAid, setDailyGoal, DAILY_GOAL_MIN, DAILY_GOAL_MAX,
     setJlptLevel, setGradingModel, setSttMode, setTtsMode, setVoicevoxSpeaker,
@@ -25,7 +26,7 @@
   import { quota, quotaMeter, CHAT_DAILY_LIMIT, WHISPER_DAILY_LIMIT } from '#lib/quota.svelte.js';
   import AvatarModal from './AvatarModal.svelte';
 
-  const xp = $derived(computeXP(history.entries));
+  const xp = $derived(computeLifetimeXP(history.entries, activeLifetime()));
 
   let advancedOpen = $state(false);
   let avatarModalOpen = $state(false);
@@ -89,7 +90,7 @@
       'Are you sure you want to reset all progress?\n\n'
       + 'This will permanently erase:\n'
       + '• All session history & recent sessions\n'
-      + '• Your XP, level, and streak\n'
+      + '• Your XP, level, streak, and badges\n'
       + '• Daily goal progress\n'
       + '• Average score stats\n\n'
       + 'Your settings, deck, and account will NOT be affected.\n\n'

@@ -7,6 +7,7 @@
   import { session, startPractice } from '#lib/session.svelte.js';
   import { history, computeStats } from '#lib/history.svelte.js';
   import { computeDailyGoal } from '#lib/gamification.svelte.js';
+  import { activeLifetime } from '#lib/progress.svelte.js';
   import { prefs } from '#lib/prefs.svelte.js';
   import { openBugReport } from '#lib/bugReport.svelte.js';
   import { apiKey } from '#lib/apiKey.svelte.js';
@@ -14,6 +15,9 @@
   import { practiceView } from '#lib/practiceView.svelte.js';
 
   const stats = $derived(computeStats(history.entries));
+  // Session count from the running total, so it doesn't drop as old runs
+  // leave the 100-run history. Avg score stays a recent average.
+  const sessionCount = $derived(Math.max(stats.sessions, activeLifetime()?.sessions || 0));
   const daily = $derived(computeDailyGoal(history.entries, prefs.dailyGoal));
   const recent = $derived(history.entries.slice(0, 5));
   const deckReady = $derived(session.qa.length > 0);
@@ -58,7 +62,7 @@
 
   <div class="dash-stats">
     <StatCard icon="🎯" value={stats.sessions ? stats.avgPct + '%' : '—'} label="avg score" />
-    <StatCard icon="📚" value={stats.sessions} label="sessions" />
+    <StatCard icon="📚" value={sessionCount} label="sessions" />
     <StatCard icon="⭐" value={`${daily.done}/${daily.target}`} label="daily goal" tone="amber" />
   </div>
 

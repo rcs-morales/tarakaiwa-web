@@ -2,13 +2,13 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { render } from '@testing-library/svelte';
 
 import Progress from '../src/lib/components/Progress.svelte';
-import { history, recordSession } from '../src/lib/history.svelte.js';
+import { history, recordSession, resetProgress } from '../src/lib/history.svelte.js';
 import { BADGES } from '../src/lib/gamification.svelte.js';
 
 describe('Progress screen', () => {
   beforeEach(() => {
     localStorage.clear();
-    history.entries = [];
+    resetProgress();
   });
 
   it('renders the empty state: locked shelf, zero weekly XP, level 1', () => {
@@ -33,5 +33,14 @@ describe('Progress screen', () => {
     // Today's bar is the vermillion one.
     expect(container.querySelectorAll('.chart-bar.today')).toHaveLength(1);
     expect(container.querySelectorAll('.badge-tile.locked')).toHaveLength(BADGES.length - 2);
+  });
+
+  it('keeps earned badges and the level on screen after their runs leave the history', () => {
+    for (let i = 0; i < 10; i++) recordSession({ score: 10, total: 10, jlpt: 'N5' }); // 2,000 XP
+    history.entries = []; // as if those runs had aged out of the 100-run window
+    const { container } = render(Progress);
+    expect(container.textContent).toContain('Lv 6');
+    // first session, perfect, 5 perfect, goal day, 10 sessions, Lv 5, 1,000 XP
+    expect(container.querySelectorAll('.badge-tile.locked')).toHaveLength(BADGES.length - 7);
   });
 });

@@ -69,6 +69,10 @@ export const session = $state({
   // strictness and recorded-history labeling. Not the global Settings
   // default; that only seeds new decks (see decks.svelte.js).
   jlptLevel: 'N5',
+  // Whether the run now on the Results screen was saved to history. False for
+  // a session ended early (✕ End), which records nothing, so Results must not
+  // announce XP, daily-goal progress or badges for it.
+  recorded: false,
 });
 
 /**
@@ -134,7 +138,7 @@ export async function startPractice() {
       [session.qa[i], session.qa[j]] = [session.qa[j], session.qa[i]];
     }
   }
-  session.current = 0; session.score = 0; session.results = [];
+  session.current = 0; session.score = 0; session.results = []; session.recorded = false;
 
   try {
     const micReady = await ensureMicAccess();
@@ -805,6 +809,10 @@ async function handleFinishPractice() {
 async function showResults(choice, { skipProgression = false } = {}) {
   const synth = window.speechSynthesis;
   if (synth.speaking) synth.cancel();
+
+  // Set before the screen shows, so Results knows whether to announce
+  // progress (XP, daily goal, new badges) for this run.
+  session.recorded = !skipProgression;
 
   // The score hero and per-question list render reactively from session
   // state in Results.svelte — this only reveals the screen + overlay.

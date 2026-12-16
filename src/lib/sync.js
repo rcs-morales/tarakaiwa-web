@@ -16,6 +16,7 @@ import { supabaseClient } from './supabase.js';
 import { getCurrentUser, isLoggedIn } from './auth.js';
 import { KEYS, get, onChange } from './settings.js';
 import { errorMessage } from './errors.js';
+import { dayKey } from './gamification.svelte.js';
 
 // Keys that must NOT leave the device / go into user_settings:
 //  - API_KEY / API_PROVIDER: secret, per-device BYO key
@@ -36,6 +37,7 @@ const SYNC_EXCLUDE = new Set([
   KEYS.DECKS,
   KEYS.ACTIVE_DECK_ID,
   KEYS.SESSION_HISTORY, // device-local; the cloud record is session_results
+  KEYS.LIFETIME_PROGRESS, // device-local; the cloud record is user_progress
   KEYS.WHATS_NEW_SEEN,
 ]);
 
@@ -245,22 +247,41 @@ async function syncDecks(localList = []) {
 // ─────────────────────────────────────────────
 
 /**
+ * Whether a Supabase error says a column doesn't exist (Postgres 42703, or
+ * PostgREST's schema-cache miss PGRST204).
+ * @param {{ code?: string } | null | undefined} error
+ */
+function isMissingColumn(error) {
+  return error?.code === '42703' || error?.code === 'PGRST204';
+}
+
+/**
  * Fire-and-forget insert of a completed practice run. Never throws.
+ * local_day is the player's own calendar day, which the database uses to
+ * keep the account's day streak (migration 0005). If the column isn't there
+ * yet (code deployed before the migration), the run is saved without it.
  * @param {{ jlpt_level?: string, score: number, total: number, results: any[], deckId?: string|null }} payload
  */
 export async function saveSessionResult(payload) {
   const user = getCurrentUser();
   if (!user) return;
 
+  const row = {
+    user_id: user.id,
+    deck_id: payload.deckId ?? null,
+    jlpt_level: payload.jlpt_level ?? get(KEYS.JLPT_LEVEL),
+    score: payload.score,
+    total: payload.total,
+    results: payload.results,
+    local_day: dayKey(new Date()),
+  };
+
   try {
-    const { error } = await supabaseClient.from('session_results').insert({
-      user_id: user.id,
-      deck_id: payload.deckId ?? null,
-      jlpt_level: payload.jlpt_level ?? get(KEYS.JLPT_LEVEL),
-      score: payload.score,
-      total: payload.total,
-      results: payload.results,
-    });
+    let { error } = await supabaseClient.from('session_results').insert(row);
+    if (isMissingColumn(error)) {
+      const { local_day: _unused, ...withoutDay } = row;
+      ({ error } = await supabaseClient.from('session_results').insert(withoutDay));
+    }
     if (error) throw error;
   } catch (e) {
     console.error('session result save failed:', errorMessage(e));
@@ -268,8 +289,10 @@ export async function saveSessionResult(payload) {
 }
 
 /**
- * Delete all session_results rows for the signed-in user (progress reset).
- * No-op when logged out. Returns true on success, false on error.
+ * Delete all session_results rows for the signed-in user (progress reset),
+ * and the account's lifetime totals and badges (user_progress). A missing
+ * user_progress table (migration 0005 not applied) counts as nothing to
+ * delete. No-op when logged out. Returns true on success, false on error.
  */
 export async function deleteAllSessionResults() {
   const user = getCurrentUser();
@@ -281,6 +304,11 @@ export async function deleteAllSessionResults() {
       .delete()
       .eq('user_id', user.id);
     if (error) throw error;
+    const { error: progressError } = await supabaseClient
+      .from('user_progress')
+      .delete()
+      .eq('user_id', user.id);
+    if (progressError && progressError.code !== '42P01' && progressError.code !== 'PGRST205') throw progressError;
     return true;
   } catch (e) {
     console.error('session results delete failed:', errorMessage(e));
